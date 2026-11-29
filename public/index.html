@@ -771,22 +771,29 @@
             const holder = document.getElementById('manualFields');
             if (!holder) return;
             const inputClass = 'w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none';
+            const inlineInputClass = 'border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none';
             holder.innerHTML = manualFieldColumns().map((c, i) => {
                 const label = escapeHtml(c.label || c.key);
                 const key = String(c.key);
                 const isComboCode = isMaterialCodeColumn(key);
                 const isComboDesc = isMaterialDescColumn(key);
                 if (isComboCode || isComboDesc) {
+                    const comboClass = isComboCode
+                        ? `${inlineInputClass} w-3/5 font-mono min-w-0`
+                        : `${inputClass} min-w-0`;
+                    const combo = `<select id="manualField_${i}" data-material-combo="${isComboCode ? 'code' : 'desc'}"
+                        onchange="syncMaterialCombo('${isComboCode ? 'code' : 'desc'}', this)"
+                        class="${comboClass}" dir="${isComboCode ? 'ltr' : 'rtl'}">
+                        <option value="">${isComboCode ? 'انتخاب کد متریال' : 'انتخاب شرح متریال'}</option>
+                    </select>`;
                     return `<div class="min-w-0">
                         <label for="manualField_${i}" class="block text-[11px] text-slate-500 mb-1">${label}</label>
-                        ${isComboCode ? `<input id="manualMaterialCodeSearch" type="search" dir="auto" placeholder="جستجوی کد یا شرح متریال"
-                            oninput="filterMaterialCodeOptions(this.value)"
-                            class="${inputClass} mb-1" aria-label="جستجوی متریال">` : ''}
-                        <select id="manualField_${i}" data-material-combo="${isComboCode ? 'code' : 'desc'}"
-                            onchange="syncMaterialCombo('${isComboCode ? 'code' : 'desc'}', this)"
-                            class="${inputClass} ${isComboCode ? 'font-mono' : ''}" dir="${isComboCode ? 'ltr' : 'rtl'}">
-                            <option value="">${isComboCode ? 'انتخاب کد متریال' : 'انتخاب شرح متریال'}</option>
-                        </select>
+                        ${isComboCode ? `<div class="flex gap-2">
+                            <input id="manualMaterialCodeSearch" type="search" dir="auto" placeholder="جستجو"
+                                oninput="filterMaterialCombos(this.value)"
+                                class="${inlineInputClass} w-2/5 min-w-0" aria-label="جستجوی متریال">
+                            ${combo}
+                        </div>` : combo}
                     </div>`;
                 }
                 const isCode = /اموال|سریال|شماره تجهیز/.test(key);
@@ -809,34 +816,45 @@
         }
 
         function populateManualMaterialCombos() {
-            const { desc, code } = materialComboElements();
-            if (!desc.length || !code) return;
-            // مقدار گزینه، کد متریال است تا کدها و شرحهای تکراری قابل تشخیص بمانند.
-            const descOptions = '<option value="">انتخاب شرح متریال</option>' +
-                materialCatalog.map(m =>
-                    `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.material)}">${escapeHtml(m.description)}</option>`).join('');
-            desc.forEach(sel => { sel.innerHTML = descOptions; });
             const search = document.getElementById('manualMaterialCodeSearch');
-            filterMaterialCodeOptions(search ? search.value : '');
+            filterMaterialCombos(search ? search.value : '');
         }
 
-        function filterMaterialCodeOptions(query) {
-            const code = materialComboElements().code;
-            if (!code) return;
-            const q = String(query || '').trim().toLowerCase();
-            const selected = code.value;
-            let matches = materialCatalog;
-            if (q) {
-                matches = materialCatalog.filter(m =>
-                    String(m.material).toLowerCase().includes(q) ||
-                    String(m.description || '').toLowerCase().includes(q));
-                const current = materialCatalog.find(m => m.material === selected);
-                if (current && !matches.includes(current)) matches = [current, ...matches];
+        // چند کلمه جستجو: هر کلمه باید در کد یا شرح متریال وجود داشته باشد.
+        function materialSearchMatches(query) {
+            const terms = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+            if (!terms.length) return materialCatalog;
+            return materialCatalog.filter(m => {
+                const haystack = `${m.material} ${m.description || ''}`.toLowerCase();
+                return terms.every(term => haystack.includes(term));
+            });
+        }
+
+        function filterMaterialCombos(query) {
+            const { desc, code } = materialComboElements();
+            if (!code || !desc.length) return;
+            const selectedCode = code.value;
+            const selectedDesc = desc.map(sel => sel.value).filter(Boolean);
+            let rows = materialSearchMatches(query);
+            for (const selected of new Set([selectedCode, ...selectedDesc])) {
+                if (!rows.some(m => m.material === selected)) {
+                    const current = materialCatalog.find(m => m.material === selected);
+                    if (current) rows = [current, ...rows];
+                }
             }
+            // مقدار گزینه، کد متریال است تا کدها و شرحهای تکراری قابل تشخیص بمانند.
             code.innerHTML = '<option value="">انتخاب کد متریال</option>' +
-                matches.map(m =>
+                rows.map(m =>
                     `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.description)}">${escapeHtml(m.material)}</option>`).join('');
-            if (selected) code.value = selected;
+            const descOptions = '<option value="">انتخاب شرح متریال</option>' +
+                rows.map(m =>
+                    `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.material)}">${escapeHtml(m.description)}</option>`).join('');
+            desc.forEach(sel => {
+                const selected = sel.value;
+                sel.innerHTML = descOptions;
+                if (selected) sel.value = selected;
+            });
+            if (selectedCode) code.value = selectedCode;
         }
 
         function populateSerialSuggestions() {
