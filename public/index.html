@@ -300,6 +300,9 @@
         const MATERIAL_DESC_KEY = 'شرح کارت دارایی';
         const MATERIAL_DESC_KEYS = [MATERIAL_DESC_KEY, 'Material Description'];
         const MATERIAL_CODE_KEY = 'شماره متریال تجهیز';
+        const ASSET_KEY = 'شماره اموال تجهیز';
+        const SERIAL_KEY = 'شماره سریال کارت دارایی';
+        const MANUAL_FIELD_KEYS = [MATERIAL_CODE_KEY, 'Material Description', ASSET_KEY, SERIAL_KEY];
         let loadingTimer = null;
         let loadingActive = false;
         let activityTimer = null;
@@ -759,11 +762,16 @@
             return MATERIAL_DESC_KEYS.includes(String(key));
         }
 
+        function manualFieldColumns() {
+            const byKey = new Map(currentColumns.map(c => [String(c.key), c]));
+            return MANUAL_FIELD_KEYS.map(key => byKey.get(key)).filter(Boolean);
+        }
+
         function buildManualFields() {
             const holder = document.getElementById('manualFields');
             if (!holder) return;
             const inputClass = 'w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none';
-            holder.innerHTML = currentColumns.map((c, i) => {
+            holder.innerHTML = manualFieldColumns().map((c, i) => {
                 const label = escapeHtml(c.label || c.key);
                 const key = String(c.key);
                 const isComboCode = isMaterialCodeColumn(key);
@@ -817,7 +825,7 @@
 
         function readManualFields() {
             const fields = {};
-            currentColumns.forEach((c, i) => {
+            manualFieldColumns().forEach((c, i) => {
                 const el = document.getElementById('manualField_' + i);
                 if (!el) return;
                 const key = String(c.key);
@@ -827,14 +835,16 @@
                 }
                 if (value) fields[key] = value;
             });
+            // ستون فارسی شرح کارت دارایی در فرم نیست، ولی مقدارش برای جدول و report پر میشود.
+            if (fields['Material Description']) fields[MATERIAL_DESC_KEY] = fields['Material Description'];
             return fields;
         }
 
         function makeManualItem(uid, fields) {
             const label = fields[MATERIAL_DESC_KEY] || fields['Material Description'] || fields['شرح تجهیز'] ||
-                fields['شماره تجهیز'] || fields['شماره اموال تجهیز'] || fields[MATERIAL_CODE_KEY] || uid;
-            const assetNo = fields['شماره اموال تجهیز'] || '';
-            const serial = fields['شماره سریال کارت دارایی'] || '';
+                fields['شماره تجهیز'] || fields[ASSET_KEY] || fields[MATERIAL_CODE_KEY] || uid;
+            const assetNo = fields[ASSET_KEY] || '';
+            const serial = fields[SERIAL_KEY] || '';
             return { _uid: uid, desc: label, assetNo, serial, fields: { ...fields }, _manual: true };
         }
 
