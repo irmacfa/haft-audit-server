@@ -298,6 +298,7 @@
         let visibleRows = [];
         let materialCatalog = [];
         const MATERIAL_DESC_KEY = 'شرح کارت دارایی';
+        const MATERIAL_DESC_KEYS = [MATERIAL_DESC_KEY, 'Material Description'];
         const MATERIAL_CODE_KEY = 'شماره متریال تجهیز';
         let loadingTimer = null;
         let loadingActive = false;
@@ -755,7 +756,7 @@
             return String(key) === MATERIAL_CODE_KEY || (/متریال/.test(String(key)) && !/شرح/.test(String(key)));
         }
         function isMaterialDescColumn(key) {
-            return String(key) === MATERIAL_DESC_KEY;
+            return MATERIAL_DESC_KEYS.includes(String(key));
         }
 
         function buildManualFields() {
@@ -771,7 +772,7 @@
                     return `<div>
                         <label for="manualField_${i}" class="block text-[11px] text-slate-500 mb-1">${label}</label>
                         <select id="manualField_${i}" data-material-combo="${isComboCode ? 'code' : 'desc'}"
-                            onchange="syncMaterialCombo('${isComboCode ? 'code' : 'desc'}')"
+                            onchange="syncMaterialCombo('${isComboCode ? 'code' : 'desc'}', this)"
                             class="${inputClass} ${isComboCode ? 'font-mono' : ''}" dir="${isComboCode ? 'ltr' : 'rtl'}">
                             <option value="">${isComboCode ? 'انتخاب کد متریال' : 'انتخاب شرح متریال'}</option>
                         </select>
@@ -788,32 +789,30 @@
         }
 
         function materialComboElements() {
-            const descIndex = currentColumns.findIndex(c => isMaterialDescColumn(c.key));
-            const codeIndex = currentColumns.findIndex(c => isMaterialCodeColumn(c.key));
-            return {
-                desc: descIndex >= 0 ? document.getElementById('manualField_' + descIndex) : null,
-                code: codeIndex >= 0 ? document.getElementById('manualField_' + codeIndex) : null
-            };
+            const desc = [...document.querySelectorAll('#manualFields [data-material-combo="desc"]')];
+            const code = document.querySelector('#manualFields [data-material-combo="code"]');
+            return { desc, code };
         }
 
         function populateManualMaterialCombos() {
             const { desc, code } = materialComboElements();
-            if (!desc || !code) return;
+            if (!desc.length || !code) return;
             // مقدار گزینه، کد متریال است تا کدها و شرحهای تکراری قابل تشخیص بمانند.
             code.innerHTML = '<option value="">انتخاب کد متریال</option>' +
                 materialCatalog.map(m =>
                     `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.description)}">${escapeHtml(m.material)}</option>`).join('');
-            desc.innerHTML = '<option value="">انتخاب شرح متریال</option>' +
+            const descOptions = '<option value="">انتخاب شرح متریال</option>' +
                 materialCatalog.map(m =>
                     `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.material)}">${escapeHtml(m.description)}</option>`).join('');
+            desc.forEach(sel => { sel.innerHTML = descOptions; });
         }
 
-        function syncMaterialCombo(kind) {
+        function syncMaterialCombo(kind, source) {
             const { desc, code } = materialComboElements();
-            if (!desc || !code) return;
-            const selected = (kind === 'desc' ? desc : code).value;
-            desc.value = selected;
+            if (!code || !desc.length) return;
+            const selected = source ? source.value : (kind === 'desc' ? desc[0].value : code.value);
             code.value = selected;
+            desc.forEach(sel => { sel.value = selected; });
         }
 
         function readManualFields() {
@@ -832,8 +831,8 @@
         }
 
         function makeManualItem(uid, fields) {
-            const label = fields[MATERIAL_DESC_KEY] || fields['شرح تجهیز'] || fields['شماره تجهیز'] ||
-                fields['شماره اموال تجهیز'] || fields[MATERIAL_CODE_KEY] || uid;
+            const label = fields[MATERIAL_DESC_KEY] || fields['Material Description'] || fields['شرح تجهیز'] ||
+                fields['شماره تجهیز'] || fields['شماره اموال تجهیز'] || fields[MATERIAL_CODE_KEY] || uid;
             const assetNo = fields['شماره اموال تجهیز'] || '';
             const serial = fields['شماره سریال کارت دارایی'] || '';
             return { _uid: uid, desc: label, assetNo, serial, fields: { ...fields }, _manual: true };

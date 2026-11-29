@@ -3,6 +3,7 @@
 const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
+const core = require('../core');
 
 const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'catalog', 'materials.json'), 'utf8'));
 const items = catalog.items || [];
@@ -34,6 +35,11 @@ check('representative codes from both sheets exist', () => {
     const byCode = Object.fromEntries(items.map(i => [i.material, i.description]));
     assert.ok(byCode['6000021'], 'missing IT6000 code');
     assert.ok(byCode['9000011'], 'missing IT9000 code');
+});
+
+check('Material Description is included in the table columns', () => {
+    const keys = core.getDisplayColumns().map(c => String(c.key));
+    assert.ok(keys.includes('Material Description'), 'derived column missing from display columns');
 });
 
 const summary = {

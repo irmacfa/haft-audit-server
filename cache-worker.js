@@ -11,7 +11,13 @@ function post(percent, message, detail) {
 }
 
 try {
-    const { excelPath, settings } = workerData;
+    const { excelPath, settings, materialCatalog } = workerData;
+    const materialByCode = new Map();
+    for (const item of (Array.isArray(materialCatalog) ? materialCatalog : [])) {
+        if (item && item.material) {
+            materialByCode.set(String(item.material).trim(), String(item.description || '').trim());
+        }
+    }
     post(2, 'شروع بارگذاری فایل مادر...', '');
 
     // XLSX.readFile سینک است؛ درصد مرحله‌ای گزارش می‌دهیم
@@ -73,6 +79,8 @@ try {
                 .map(c => (c && typeof c === 'object') ? String(c.key || '').trim() : String(c || '').trim())
                 .filter(Boolean);
             columnDefs.forEach(c => { fields[c] = allValues[c] !== undefined ? allValues[c] : ''; });
+            // ستون Material Description مشتقشده از کاتالوگ متریال (تبهای IT6000 و IT9000) است.
+            fields['Material Description'] = materialByCode.get(String(material).trim()) || '';
 
             const uniqueKey = `${plant}_${allValues['شماره اموال تجهیز'] || ''}_${allValues['شماره سریال کارت دارایی'] || ''}_${allValues['شماره تجهیز'] || ''}`;
             if (seen.has(uniqueKey)) continue;

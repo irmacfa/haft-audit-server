@@ -9,6 +9,8 @@ const MASTER_PATH = path.join(DATA_DIR, 'master.xlsx');
 const LEGACY_EXCEL_PATH = path.join(DATA_DIR, 'Copy of Book5.xlsx');
 const DB_PATH = path.join(__dirname, 'db', 'audit_db.json');
 const REPORTS_DIR = path.join(__dirname, 'public', 'reports');
+const MATERIAL_CATALOG_PATH = path.join(__dirname, 'catalog', 'materials.json');
+const MATERIAL_DESC_KEY = 'Material Description';
 
 if (!fs.existsSync(path.join(__dirname, 'db'))) fs.mkdirSync(path.join(__dirname, 'db'));
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -158,6 +160,18 @@ function saveSettings(settings) {
     return getEffectiveSettings();
 }
 
+// کاتالوگ متریال حاصل ادغام تبهای فایل اکسل متریال است؛ فقط برای خواندن استفاده میشود.
+function loadMaterialCatalog() {
+    try {
+        if (!fs.existsSync(MATERIAL_CATALOG_PATH)) return [];
+        const catalog = JSON.parse(fs.readFileSync(MATERIAL_CATALOG_PATH, 'utf8'));
+        return Array.isArray(catalog) ? catalog : (catalog.items || []);
+    } catch (e) {
+        console.error('[Materials]', e.message);
+        return [];
+    }
+}
+
 function ensureMasterCache(force = false) {
     if (_equipment && !force) {
         setCacheProgress({ state: 'ready', percent: 100, message: 'کش آماده است', detail: `${_equipment.total} تجهیز`, ready: true, error: null });
@@ -178,7 +192,7 @@ function ensureMasterCache(force = false) {
 
     _cachePromise = new Promise((resolve, reject) => {
         const worker = new Worker(path.join(__dirname, 'cache-worker.js'), {
-            workerData: { excelPath, settings }
+            workerData: { excelPath, settings, materialCatalog: loadMaterialCatalog() }
         });
 
         worker.on('message', (msg) => {
@@ -239,7 +253,12 @@ function ensureMasterCache(force = false) {
 }
 
 function getDisplayColumns() {
-    return getEffectiveSettings().columns;
+    const columns = getEffectiveSettings().columns.slice();
+    // ستون مشتقشده از کاتالوگ متریال، بدون تغییر تنظیمات ذخیرهای فایل مادر.
+    if (!columns.some(c => String(c.key) === MATERIAL_DESC_KEY)) {
+        columns.push({ key: MATERIAL_DESC_KEY, label: MATERIAL_DESC_KEY, derived: true });
+    }
+    return columns;
 }
 
 function getMasterColumns() {
@@ -274,6 +293,7 @@ function buildReportRows(auditItems) {
         'شماره اموال تجهیز': item.assetNo || '',
         'شماره سریال': item.serial || '',
         'شماره متریال تجهیز': item['شماره متریال تجهیز'] || '',
+        'Material Description': item['Material Description'] || '',
         'کد اموال جدید': item.newAsset || '-',
         'وضعیت تایید': item.checked ? 'تایید شده' : 'بررسی نشده',
         'وضعیت موجودی': item.status === 'missing' ? 'فاقد' : 'موجود'
@@ -286,7 +306,7 @@ function writeReportFile(plant, auditItems) {
     // راست به چپ برای اکسل فارسی
     if (!ws['!views']) ws['!views'] = [{}];
     ws['!views'][0].rightToLeft = true;
-    ws['!cols'] = [{ wch: 45 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 20 }, { wch: 16 }, { wch: 16 }];
+    ws['!cols'] = [{ wch: 45 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 45 }, { wch: 20 }, { wch: 16 }, { wch: 16 }];
     const wb = XLSX.utils.book_new();
     if (!wb.Workbook) wb.Workbook = {};
     if (!wb.Workbook.Views) wb.Workbook.Views = [];
