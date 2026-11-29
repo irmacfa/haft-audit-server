@@ -834,12 +834,18 @@
             const { desc, code } = materialComboElements();
             if (!code || !desc.length) return;
             const selectedCode = code.value;
-            const selectedDesc = desc.map(sel => sel.value).filter(Boolean);
-            let rows = materialSearchMatches(query);
-            for (const selected of new Set([selectedCode, ...selectedDesc])) {
-                if (!rows.some(m => m.material === selected)) {
-                    const current = materialCatalog.find(m => m.material === selected);
-                    if (current) rows = [current, ...rows];
+            const matches = materialSearchMatches(query);
+            const hasQuery = !!String(query || '').trim();
+            // اگر جستجو به یک متریال واحد رسید، خودش کد و شرح را پر میکند؛ نیازی به انتخاب دستی نیست.
+            const autoSelect = hasQuery && matches.length === 1 ? matches[0].material : '';
+            const rows = autoSelect ? matches : matches.slice();
+            // وقتی جستجو خالی است، انتخاب قبلی باقی میماند؛ وقتی چند نتیجه دارد، فقط نتایج همان جستجو نمایش داده میشوند.
+            if (!hasQuery) {
+                for (const selected of new Set([selectedCode, ...desc.map(sel => sel.value).filter(Boolean)])) {
+                    if (!rows.some(m => m.material === selected)) {
+                        const current = materialCatalog.find(m => m.material === selected);
+                        if (current) rows.unshift(current);
+                    }
                 }
             }
             // مقدار گزینه، کد متریال است تا کدها و شرحهای تکراری قابل تشخیص بمانند.
@@ -850,11 +856,11 @@
                 rows.map(m =>
                     `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.material)}">${escapeHtml(m.description)}</option>`).join('');
             desc.forEach(sel => {
-                const selected = sel.value;
+                const keep = autoSelect || (rows.some(m => m.material === sel.value) ? sel.value : '');
                 sel.innerHTML = descOptions;
-                if (selected) sel.value = selected;
+                if (keep) sel.value = keep;
             });
-            if (selectedCode) code.value = selectedCode;
+            code.value = autoSelect || (rows.some(m => m.material === selectedCode) ? selectedCode : '');
         }
 
         function populateSerialSuggestions() {
