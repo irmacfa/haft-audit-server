@@ -273,7 +273,7 @@
                 </div>
                 <div id="addItemBox" class="manual-add-zone hidden p-4 border-t border-slate-200 bg-white">
                     <div class="flex flex-wrap items-end gap-3">
-                        <div id="manualFields" class="w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+                        <div id="manualFields" class="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3"></div>
                         <button id="addManualBtn" type="button" onclick="addManualItem()" class="text-xs px-4 py-2 rounded-xl font-bold">✓ اضافه به رکورد</button>
                         <button id="cancelManualBtn" type="button" onclick="closeAddItemBox()" class="text-xs px-4 py-2 rounded-xl font-bold">انصراف</button>
                     </div>
@@ -777,8 +777,11 @@
                 const isComboCode = isMaterialCodeColumn(key);
                 const isComboDesc = isMaterialDescColumn(key);
                 if (isComboCode || isComboDesc) {
-                    return `<div>
+                    return `<div class="min-w-0">
                         <label for="manualField_${i}" class="block text-[11px] text-slate-500 mb-1">${label}</label>
+                        ${isComboCode ? `<input id="manualMaterialCodeSearch" type="search" dir="auto" placeholder="جستجوی کد یا شرح متریال"
+                            oninput="filterMaterialCodeOptions(this.value)"
+                            class="${inputClass} mb-1" aria-label="جستجوی متریال">` : ''}
                         <select id="manualField_${i}" data-material-combo="${isComboCode ? 'code' : 'desc'}"
                             onchange="syncMaterialCombo('${isComboCode ? 'code' : 'desc'}', this)"
                             class="${inputClass} ${isComboCode ? 'font-mono' : ''}" dir="${isComboCode ? 'ltr' : 'rtl'}">
@@ -787,13 +790,16 @@
                     </div>`;
                 }
                 const isCode = /اموال|سریال|شماره تجهیز/.test(key);
-                return `<div>
+                return `<div class="min-w-0">
                     <label for="manualField_${i}" class="block text-[11px] text-slate-500 mb-1">${label}</label>
                     <input id="manualField_${i}" type="text" dir="${isCode ? 'ltr' : 'rtl'}" placeholder="${label}"
+                        ${key === SERIAL_KEY ? 'list="serialSuggestions"' : ''}
                         class="${inputClass} ${isCode ? 'font-mono' : ''}">
                 </div>`;
             }).join('');
+            holder.insertAdjacentHTML('beforeend', '<datalist id="serialSuggestions"></datalist>');
             populateManualMaterialCombos();
+            populateSerialSuggestions();
         }
 
         function materialComboElements() {
@@ -806,13 +812,46 @@
             const { desc, code } = materialComboElements();
             if (!desc.length || !code) return;
             // مقدار گزینه، کد متریال است تا کدها و شرحهای تکراری قابل تشخیص بمانند.
-            code.innerHTML = '<option value="">انتخاب کد متریال</option>' +
-                materialCatalog.map(m =>
-                    `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.description)}">${escapeHtml(m.material)}</option>`).join('');
             const descOptions = '<option value="">انتخاب شرح متریال</option>' +
                 materialCatalog.map(m =>
                     `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.material)}">${escapeHtml(m.description)}</option>`).join('');
             desc.forEach(sel => { sel.innerHTML = descOptions; });
+            const search = document.getElementById('manualMaterialCodeSearch');
+            filterMaterialCodeOptions(search ? search.value : '');
+        }
+
+        function filterMaterialCodeOptions(query) {
+            const code = materialComboElements().code;
+            if (!code) return;
+            const q = String(query || '').trim().toLowerCase();
+            const selected = code.value;
+            let matches = materialCatalog;
+            if (q) {
+                matches = materialCatalog.filter(m =>
+                    String(m.material).toLowerCase().includes(q) ||
+                    String(m.description || '').toLowerCase().includes(q));
+                const current = materialCatalog.find(m => m.material === selected);
+                if (current && !matches.includes(current)) matches = [current, ...matches];
+            }
+            code.innerHTML = '<option value="">انتخاب کد متریال</option>' +
+                matches.map(m =>
+                    `<option value="${escapeHtml(m.material)}" title="${escapeHtml(m.description)}">${escapeHtml(m.material)}</option>`).join('');
+            if (selected) code.value = selected;
+        }
+
+        function populateSerialSuggestions() {
+            const list = document.getElementById('serialSuggestions');
+            if (!list) return;
+            const seen = new Set();
+            for (const item of currentItems) {
+                const candidates = [item.serial, item.fields && item.fields[SERIAL_KEY]];
+                for (const value of candidates) {
+                    const serial = String(value || '').trim();
+                    if (serial && serial !== '-') seen.add(serial);
+                }
+            }
+            list.innerHTML = [...seen].slice(0, 1000)
+                .map(serial => `<option value="${escapeHtml(serial)}"></option>`).join('');
         }
 
         function syncMaterialCombo(kind, source) {
@@ -852,7 +891,7 @@
             if (isCurrentLocked) return;
             buildManualFields();
             document.getElementById('addItemBox').classList.remove('hidden');
-            const first = document.getElementById('manualField_0');
+            const first = document.getElementById('manualMaterialCodeSearch') || document.getElementById('manualField_0');
             if (first) first.focus();
         }
 
@@ -868,7 +907,7 @@
             if (isCurrentLocked) return;
             const fields = readManualFields();
             if (!Object.values(fields).some(v => String(v).trim())) {
-                const first = document.getElementById('manualField_0');
+                const first = document.getElementById('manualMaterialCodeSearch') || document.getElementById('manualField_0');
                 if (first) first.focus();
                 return;
             }
