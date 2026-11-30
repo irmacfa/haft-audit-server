@@ -11,6 +11,10 @@ const DB_PATH = path.join(__dirname, 'db', 'audit_db.json');
 const REPORTS_DIR = path.join(__dirname, 'public', 'reports');
 const MATERIAL_CATALOG_PATH = path.join(__dirname, 'catalog', 'materials.json');
 const MATERIAL_DESC_KEY = 'Material Description';
+const MATERIAL_CODE_KEY = 'شماره متریال تجهیز';
+const ASSET_KEY = 'شماره اموال تجهیز';
+const SERIAL_KEY = 'شماره سریال کارت دارایی';
+const HIDDEN_DISPLAY_KEYS = new Set(['شرح تجهیز', 'شرح کارت دارایی']);
 
 if (!fs.existsSync(path.join(__dirname, 'db'))) fs.mkdirSync(path.join(__dirname, 'db'));
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -253,12 +257,21 @@ function ensureMasterCache(force = false) {
 }
 
 function getDisplayColumns() {
-    const columns = getEffectiveSettings().columns.slice();
+    const columns = getEffectiveSettings().columns
+        .filter(c => !HIDDEN_DISPLAY_KEYS.has(String(c.key)))
+        .slice();
     // ستون مشتقشده از کاتالوگ متریال، بدون تغییر تنظیمات ذخیرهای فایل مادر.
     if (!columns.some(c => String(c.key) === MATERIAL_DESC_KEY)) {
         columns.push({ key: MATERIAL_DESC_KEY, label: MATERIAL_DESC_KEY, derived: true });
     }
-    return columns;
+    // ترتیب موردنظر: متریال و شرح آن در ابتدا، سپس اموال و سریال.
+    const priority = [MATERIAL_CODE_KEY, MATERIAL_DESC_KEY, ASSET_KEY, SERIAL_KEY];
+    const ordered = [];
+    for (const key of priority) {
+        const idx = columns.findIndex(c => String(c.key) === key);
+        if (idx >= 0) ordered.push(columns.splice(idx, 1)[0]);
+    }
+    return ordered.concat(columns);
 }
 
 function getMasterColumns() {
@@ -288,12 +301,11 @@ function getEquipmentData() {
 
 function buildReportRows(auditItems) {
     return Object.values(auditItems).map(item => ({
-        'شرح کارت دارایی (مدل دستگاه)': item.desc || '',
-        'شماره تجهیز': item['شماره تجهیز'] || '',
-        'شماره اموال تجهیز': item.assetNo || '',
-        'شماره سریال': item.serial || '',
         'شماره متریال تجهیز': item['شماره متریال تجهیز'] || '',
         'Material Description': item['Material Description'] || '',
+        'شماره اموال تجهیز': item.assetNo || '',
+        'شماره سریال': item.serial || '',
+        'شماره تجهیز': item['شماره تجهیز'] || '',
         'کد اموال جدید': item.newAsset || '-',
         'وضعیت تایید': item.checked ? 'تایید شده' : 'بررسی نشده',
         'وضعیت موجودی': item.status === 'missing' ? 'فاقد' : 'موجود'
@@ -306,7 +318,7 @@ function writeReportFile(plant, auditItems) {
     // راست به چپ برای اکسل فارسی
     if (!ws['!views']) ws['!views'] = [{}];
     ws['!views'][0].rightToLeft = true;
-    ws['!cols'] = [{ wch: 45 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 45 }, { wch: 20 }, { wch: 16 }, { wch: 16 }];
+    ws['!cols'] = [{ wch: 18 }, { wch: 45 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 16 }, { wch: 16 }];
     const wb = XLSX.utils.book_new();
     if (!wb.Workbook) wb.Workbook = {};
     if (!wb.Workbook.Views) wb.Workbook.Views = [];

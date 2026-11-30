@@ -42,6 +42,14 @@ check('Material Description is included in the table columns', () => {
     assert.ok(keys.includes('Material Description'), 'derived column missing from display columns');
 });
 
+check('legacy description columns are hidden and material columns come first', () => {
+    const keys = core.getDisplayColumns().map(c => String(c.key));
+    assert.ok(!keys.includes('شرح تجهیز'), 'شرح تجهیز should be hidden');
+    assert.ok(!keys.includes('شرح کارت دارایی'), 'شرح کارت دارایی should be hidden');
+    assert.equal(keys[0], 'شماره متریال تجهیز');
+    assert.equal(keys[1], 'Material Description');
+});
+
 const summary = {
     date: new Date().toISOString(),
     total: results.length,

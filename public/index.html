@@ -289,7 +289,8 @@
         let isCurrentLocked = false;
         let localAuditData = {};
         let currentColumns = [
-            { key: 'شرح کارت دارایی', label: 'شرح کارت دارایی' },
+            { key: 'شماره متریال تجهیز', label: 'شماره متریال تجهیز' },
+            { key: 'Material Description', label: 'Material Description' },
             { key: 'شماره اموال تجهیز', label: 'شماره اموال تجهیز' },
             { key: 'شماره سریال کارت دارایی', label: 'شماره سریال کارت دارایی' }
         ];
@@ -297,8 +298,8 @@
         let currentItems = [];
         let visibleRows = [];
         let materialCatalog = [];
-        const MATERIAL_DESC_KEY = 'شرح کارت دارایی';
-        const MATERIAL_DESC_KEYS = [MATERIAL_DESC_KEY, 'Material Description'];
+        const MATERIAL_DESC_KEY = 'Material Description';
+        const MATERIAL_DESC_KEYS = [MATERIAL_DESC_KEY];
         const MATERIAL_CODE_KEY = 'شماره متریال تجهیز';
         const ASSET_KEY = 'شماره اموال تجهیز';
         const SERIAL_KEY = 'شماره سریال کارت دارایی';
@@ -888,14 +889,12 @@
                 }
                 if (value) fields[key] = value;
             });
-            // ستون فارسی شرح کارت دارایی در فرم نیست، ولی مقدارش برای جدول و report پر میشود.
-            if (fields['Material Description']) fields[MATERIAL_DESC_KEY] = fields['Material Description'];
             return fields;
         }
 
         function makeManualItem(uid, fields) {
-            const label = fields[MATERIAL_DESC_KEY] || fields['Material Description'] || fields['شرح تجهیز'] ||
-                fields['شماره تجهیز'] || fields[ASSET_KEY] || fields[MATERIAL_CODE_KEY] || uid;
+            const label = fields[MATERIAL_DESC_KEY] || fields['شماره تجهیز'] || fields[ASSET_KEY] ||
+                fields[MATERIAL_CODE_KEY] || uid;
             const assetNo = fields[ASSET_KEY] || '';
             const serial = fields[SERIAL_KEY] || '';
             return { _uid: uid, desc: label, assetNo, serial, fields: { ...fields }, _manual: true };
